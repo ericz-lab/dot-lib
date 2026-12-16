@@ -23,8 +23,11 @@
 ```
 space.yaml            ★ ai-space 清单（spec 1，git 部署）：service / widgets / storage.blobs
 space.release.yaml    ★ 安装包清单（spec 2）：组件与 space.yaml 必须一致，server/release.test.ts 检查
+scripts/pack.ts         `bun run pack`：经 ai-space 的 `space app release` 打两个 .spaceapp
+.github/workflows/release.yml  打 `v<version>` tag 后构建、签名、发布
 server/
 ├── index.ts          ★ 全部路由：/healthz、/api/books*、/api/widget、静态文件、优雅退出
+├── config.ts         DEFAULTS = space.yaml 的 service.env（安装包没有 service.env）
 ├── widget.ts         面板小组件 items + blocks 的组装（纯函数，widget.test.ts 测）
 ├── r2.ts             ★ 存储：BLOB_URL（s3:// + S3_*，或 file:// 目录）优先，R2_* 兜底；前缀在这层加减（r2.test.ts）
 └── types.ts          BookMeta / Highlight / Progress
@@ -51,7 +54,7 @@ Dockerfile, docker-compose.yml  备选方案，当前未用
 
 - 服务端所有 key 相对于 store 根（`books/<id>/...`），`BLOB_URL` 的前缀只在 `r2.ts` 里加减，其他代码不知道前缀存在。
 - 分片上传是无状态的：`uploadId` 和 part 列表由客户端保存并随请求带回。
-- 面板小组件契约（ai-space app-spec，`widgets[].kind: items` + blocks）：`GET /api/widget` → `{ok:true, items:[{text,url,time}], asOf, staleAfter, blocks}`，逻辑在 `server/widget.ts`（测试 `server/widget.test.ts`）。`items` 取最近有阅读动静的 3 本，口径与书架一致（读完 / 读至 N% / 未读），给老面板兜底；`blocks` 是在读（已开始、未读完）的书，最近读的在前，每本一个 `progress` 块（百分比、作者作 caption），最多 6 个，第一个是 hero；没有在读的书就是 `[]`。书名只在显示时清理（去下载站标记、丛书名、长营销括号）。app 只存每本书最后一次进度，没有读完时间和逐日记录，所以不出“本月读完 / 本周阅读天数”这类 metric。`url` 用 `PUBLIC_BASE` 拼绝对地址。
+- 面板小组件契约（ai-space app-spec，`widgets[].kind: items` + blocks）：`GET /api/widget` → `{ok:true, items:[{text,url,time}], asOf, staleAfter, blocks}`，逻辑在 `server/widget.ts`（测试 `server/widget.test.ts`）。`items` 取最近有阅读动静的 3 本，口径与书架一致（读完 / 读至 N% / 未读），给老面板兜底；`blocks` 是在读（已开始、未读完）的书，最近读的在前，每本一个 `progress` 块（百分比、作者作 caption），最多 6 个，第一个是 hero；没有在读的书就是 `[]`。书名只在显示时清理（去下载站标记、丛书名、长营销括号）。app 只存每本书最后一次进度，没有读完时间和逐日记录，所以不出“本月读完 / 本周阅读天数”这类 metric。`url` 是路径（`/#/read/<id>`），由面板按 app 的地址解析；不再有 `PUBLIC_BASE`。
 - `/healthz` 只回答进程活着，不碰对象存储；桶是否正常看 `/api/books`。
 - 收到 SIGTERM 后停止接新连接、等在途请求、最多 8 秒退出。
 - 缓存策略：`/assets/*` 永久缓存（带 hash），`/pdfjs/*` 一天，其余 `no-cache`。
@@ -66,7 +69,7 @@ bun run typecheck
 bun test                                       # server/*.test.ts
 bun run build                                  # vite build → dist/client（提交产物）+ 服务端类型检查
 bun run bundle                                 # build + 服务端打包成 dist/server/index.js（安装包用，不提交）
-bun <ai-space>/src/index.ts app release . --output-dir <dir>   # 本地构建两个 .spaceapp
+SPACE_CLI=<ai-space>/src/index.ts bun run pack -- --out <dir> [--sign-key <pem>]   # 本地构建两个 .spaceapp
 DEPLOY_HOST=<host> ./deploy.sh
 ```
 
@@ -75,12 +78,13 @@ DEPLOY_HOST=<host> ./deploy.sh
 | 变量 | 必填 | 说明 |
 |------|------|------|
 | `PORT` | 否 | 默认 8787；ai-space 按 `space.yaml` 的 `service.port` 传入 |
-| `HOST` | 否 | 默认 `127.0.0.1`；只有 Docker 镜像设 `0.0.0.0` |
-| `PUBLIC_BASE` | 否 | 本应用公网地址，小组件链接用 |
+| `HOST` | 否 | 默认 `127.0.0.1`（`server/config.ts` 的 `DEFAULTS`，与 `space.yaml` 的 `service.env` 相同）；只有 Docker 镜像设 `0.0.0.0` |
 | `BLOB_URL` + `S3_ENDPOINT` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | 二选一 | ai-space 写进 `~/.ai-space/data/dot-lib/space.env`，unit 加载 |
 | `R2_BUCKET` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` + `R2_ENDPOINT` 或 `R2_ACCOUNT_ID` | 二选一 | 脱离 ai-space 时的独立配置 |
 
 真实值在部署机 `.env` 与 `space.env`，仓库只有 `.env.example`。
+
+安装包没有 `service.env`：服务端默认值（`server/config.ts` 的 `DEFAULTS`）就是 `space.yaml` 里 `service.env` 的值（`NODE_ENV` 服务端不读），`server/release.test.ts` 检查两者一致；某台机器要改就写进 `<workspace>/data/dot-lib/.env`。
 
 ## 部署与运维
 
@@ -90,10 +94,18 @@ DEPLOY_HOST=<host> ./deploy.sh
 - 健康检查：`curl -s 127.0.0.1:8787/healthz`
 - 存储交接：ai-space 同步时按 `space.yaml` 的 `storage.blobs` 写 `space.env`；桶名来自 ai-space 的 `SPACE_S3_BUCKET`，`prefix: ""` 是为了沿用桶里已有的 `books/...` 布局。
 
+## 安装包（spec 2）
+
+- `bun run bundle`：vite 构建页面到 `dist/client/`，再把服务端打成 `dist/server/index.js`；包里带 `dist/client`、`dist/server`、图标。
+- `SPACE_CLI=<ai-space>/src/index.ts bun run pack -- --out <dir> [--sign-key <pem>]` 出 `dot-lib-<version>.spaceapp` 和带源码的 `-source` 包；源码包按 `build.source` 列表，不带 `deploy/`、`deploy.sh`、Docker 文件（`server/release.test.ts` 要求新的顶层文件必须归到一边）。
+- 发版：同时改 `package.json` 和 `space.release.yaml` 的 `version`，打 `v<version>` tag；workflow 需要仓库 secret `SPACE_SIGN_KEY`。
+- 同一个 `apps/dot-lib` 目录不能既由 git 部署又由安装包占用（ai-space `docs/package-migration.md`）。
+
 ## 已知坑
 
 - 老的系统级 unit 与 `~/.awesome-agent` 目录已于 2026-09-07 移除，现在只有用户级 unit。
 - `Bun.serve` 默认 10 秒无数据就断开连接；`server/index.ts` 设了 `idleTimeout: 255`（上限），慢速分片上传和大文件才不会被切断。
+- 打包后的 `dist/server/index.js` 启动时 `process.chdir` 到 app 根目录，静态文件 `./dist/client` 才找得到；不要用 `new URL(...).pathname` 取文件路径（Windows 上不对），用 `Bun.fileURLToPath`。
 - `dist/client/` 是提交的，改了前端记得 `bun run build` 再提交，否则服务器拿到的是旧页面。
 - `BLOB_URL` 的 `prefix` 一旦非空，桶里已有的 `books/...` 对象就看不见了；这个 app 必须保持 `prefix: ""`。
 - 多台机器共用同一个 R2 桶时（本桶与另一项目共享），删除操作只删 `books/<id>/` 前缀下的 key，不要动其他前缀。
