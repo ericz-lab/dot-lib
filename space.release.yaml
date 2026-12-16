@@ -1,9 +1,11 @@
 # The installation package's declaration (ai-space docs/app-packages.md, docs/app-catalog.md).
 # space.yaml stays spec 1 for the git deployment; the components here (everything but spec,
 # version, requires, offline, launch and build) must equal its own: server/release.test.ts checks.
+# A package has no service.env: the server defaults to the values space.yaml's service.env sets
+# (server/config.ts DEFAULTS, checked by the same test); a machine overrides one in
+# <workspace>/data/dot-lib/.env.
 # Release: raise `version` (and package.json's), then tag v<version>; .github/workflows/release.yml
-# builds, signs and publishes. `bun <ai-space>/src/index.ts app release . --output-dir <dir>`
-# builds the same packages locally.
+# builds, signs and publishes. `bun run pack` builds the same packages locally.
 
 spec: 2
 name: dot-lib
@@ -33,6 +35,9 @@ offline:
     - The Fraunces and Noto Serif SC web fonts (system fonts are used offline)
 
 # The bundle `bun run bundle` makes; ai-space hands over PORT and BLOB_URL and stops it when idle.
+# On-demand: the reader has no timer, poller or socket of its own; every request (the page, an upload,
+# the panel widget) is answered from the store, and everything is in the store, so a stopped process
+# loses nothing.
 launch:
   kind: process
   runtime: bun
@@ -47,7 +52,9 @@ build:
   install: bun install --frozen-lockfile
   run: bun run bundle
   include: [dist/client, dist/server, web/public/favicon.svg]
-  source: [server, web, package.json, bun.lock, tsconfig.server.json, README.md, LICENSE, AGENTS.md, .env.example]
+  # The source package: the checkout without the git deployment's own tools (deploy/, deploy.sh,
+  # the Docker files); server/release.test.ts makes every new top-level file pick a side.
+  source: [.env.example, .gitignore, AGENTS.md, LICENSE, README.md, bun.lock, package.json, scripts, server, space.release.yaml, tsconfig.server.json, web]
 
 widgets:
   - name: reading
