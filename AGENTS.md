@@ -82,6 +82,14 @@ DEPLOY_HOST=<host> ./deploy.sh
 
 真实值在部署机 `.env` 与 `space.env`，仓库只有 `.env.example`。
 
+## The system bar
+
+Inside ai-space the page's own header folds away and the panel's one bar stands over the app.
+Every control in the header that the person needs carries `data-space-item` (`="main"` for the main
+action, `="back"` for the way out of what is open), or it cannot be reached there; the seal and the name do not carry it. The reader's page colours are the reader's own setting and do not follow the panel's theme. Keep the
+`bar.js` line in the page's `<head>`
+(docs/app-spec.md#the-system-bar in ai-space).
+
 ## 部署与运维
 
 - 部署：`DEPLOY_HOST=<host> ./deploy.sh`，默认目录 `~/.ai-space/apps/dot-lib`，unit 每次重装，免 sudo。

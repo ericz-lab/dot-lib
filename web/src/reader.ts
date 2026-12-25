@@ -50,12 +50,12 @@ async function renderEpubReader(root: HTMLElement, meta: BookMeta): Promise<() =
   const bookId = meta.id;
   root.innerHTML = `
     <div class="reader" id="reader-root">
-      <div class="reader-top">
-        <button class="icon-btn" id="back" title="返回书架">←</button>
-        <button class="icon-btn" id="toggle-toc" title="目录">☰</button>
-        <div class="reader-title" id="book-title">载入中…</div>
-        <button class="icon-btn active" id="toggle-rail" title="笔记栏">✎</button>
-        <button class="icon-btn" id="toggle-settings" title="设置">Aa</button>
+      <div class="reader-top" data-space-bar>
+        <button class="icon-btn" id="back" data-space-item="back" title="返回书架" aria-label="返回书架">←</button>
+        <button class="icon-btn" id="toggle-toc" data-space-item title="目录" aria-label="目录">☰</button>
+        <div class="reader-title" id="book-title" data-space-item>载入中…</div>
+        <button class="icon-btn active" id="toggle-rail" data-space-item title="笔记栏" aria-label="笔记栏" aria-pressed="true">✎</button>
+        <button class="icon-btn" id="toggle-settings" data-space-item title="设置" aria-label="设置">Aa</button>
       </div>
       <div class="reader-body" id="reader-body">
         <div class="text-pane">
@@ -247,15 +247,20 @@ async function renderEpubReader(root: HTMLElement, meta: BookMeta): Promise<() =
     settings.classList.remove("open");
     tocDrawer.classList.toggle("open");
   });
+  const paintRail = () => {
+    const on = !readerBody.classList.contains("rail-hidden");
+    $("#toggle-rail").classList.toggle("active", on);
+    $("#toggle-rail").setAttribute("aria-pressed", String(on));
+  };
   $("#toggle-rail").addEventListener("click", () => {
     readerBody.classList.toggle("rail-hidden");
-    $("#toggle-rail").classList.toggle("active", !readerBody.classList.contains("rail-hidden"));
+    paintRail();
   });
 
   // 手机(≤900px):笔记栏是盖在正文上的右侧抽屉,进入先收起免得挡住正文;点遮罩空白收回
   const closeRail = () => {
     readerBody.classList.add("rail-hidden");
-    $("#toggle-rail").classList.remove("active");
+    paintRail();
   };
   if (window.matchMedia("(max-width: 900px)").matches) closeRail();
   $("#rail-mask").addEventListener("click", closeRail);
@@ -543,7 +548,7 @@ async function renderEpubReader(root: HTMLElement, meta: BookMeta): Promise<() =
   $("#add-chapter-note").addEventListener("click", async () => {
     if (readerBody.classList.contains("rail-hidden")) {
       readerBody.classList.remove("rail-hidden");
-      $("#toggle-rail").classList.add("active");
+      paintRail();
     }
     try {
       const hl = await api.addHighlight(bookId, { chapter: currentHref.split("#")[0], color: "amber" });

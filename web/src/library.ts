@@ -30,7 +30,7 @@ function withTimeout<T>(work: Promise<T>, fallback: T, ms = PARSE_TIMEOUT): Prom
 
 export async function renderLibrary(root: HTMLElement): Promise<() => void> {
   root.innerHTML = `
-    <header class="lib-header">
+    <header class="lib-header" data-space-bar>
       <div class="wordmark">
         <div class="seal">书</div>
         <h1>点·藏书<span class="sub">dot-lib · private shelf</span></h1>
@@ -43,7 +43,7 @@ export async function renderLibrary(root: HTMLElement): Promise<() => void> {
           hidden
           multiple
         />
-        <button class="btn-primary" id="upload-btn">上传图书</button>
+        <button class="btn-primary" id="upload-btn" data-space-item="main">上传图书</button>
       </div>
     </header>
     <main class="lib-main">
