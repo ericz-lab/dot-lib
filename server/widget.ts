@@ -90,9 +90,10 @@ export function cleanTitle(raw: string, author = ""): { title: string; author: s
   return { title: t || raw.trim(), author: derivedAuthor };
 }
 
-export function buildWidget(rows: WidgetRow[], opts: { base: string; now?: Date }): WidgetResponse {
+// Links are paths (`/#/read/<id>`): the panel resolves them against wherever the app is served.
+export function buildWidget(rows: WidgetRow[], opts: { now?: Date } = {}): WidgetResponse {
   const sorted = [...rows].sort((a, b) => (b.p.updatedAt || "").localeCompare(a.p.updatedAt || ""));
-  const readerUrl = (m: BookMeta) => `${opts.base}/#/read/${m.id}`;
+  const readerUrl = (m: BookMeta) => `/#/read/${m.id}`;
 
   const items = sorted.slice(0, MAX_ITEMS).map(({ p, m }) => {
     const pct = percentOf(p);

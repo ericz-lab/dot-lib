@@ -12,7 +12,8 @@
     "bundle": "bun run build && rm -rf dist/server && bun build server/index.ts --target bun --entry-naming \"[name].[ext]\" --outdir dist/server",
     "start": "NODE_ENV=production bun server/index.ts",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "pack": "bun scripts/pack.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.658.0",

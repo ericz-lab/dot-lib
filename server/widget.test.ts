@@ -63,21 +63,21 @@ describe("buildWidget", () => {
   ];
 
   test("keeps items as before: 3 most recent, raw titles", () => {
-    const w = buildWidget(rows, { base: "https://books.example", now });
+    const w = buildWidget(rows, { now });
     expect(w.ok).toBe(true);
     expect(w.items).toEqual([
-      { text: "《纳瓦尔宝典》未读", url: "https://books.example/#/read/unread", time: "2026-10-07T00:00:00.000Z" },
-      { text: "《金钱游戏（划时代增订版）》读完", url: "https://books.example/#/read/done", time: "2026-10-06T00:00:00.000Z" },
+      { text: "《纳瓦尔宝典》未读", url: "/#/read/unread", time: "2026-10-07T00:00:00.000Z" },
+      { text: "《金钱游戏（划时代增订版）》读完", url: "/#/read/done", time: "2026-10-06T00:00:00.000Z" },
       {
         text: "《日本蜡烛图技术新解（典藏版） (华章经典·金融投资)》读至 50%",
-        url: "https://books.example/#/read/new",
+        url: "/#/read/new",
         time: "2026-10-05T03:40:23.603Z",
       },
     ]);
   });
 
   test("adds asOf, staleAfter and in-progress books as progress blocks, most recent first", () => {
-    const w = buildWidget(rows, { base: "", now });
+    const w = buildWidget(rows, { now });
     expect(w.asOf).toBe("2026-10-08T01:00:00.000Z");
     expect(w.staleAfter).toBeGreaterThan(60);
     expect(w.blocks).toEqual([
@@ -88,13 +88,13 @@ describe("buildWidget", () => {
   });
 
   test("omits the caption when no author is known", () => {
-    const w = buildWidget([row(meta("a", "Some Book"), prog(0.3, "2026-10-01T00:00:00.000Z"))], { base: "", now });
+    const w = buildWidget([row(meta("a", "Some Book"), prog(0.3, "2026-10-01T00:00:00.000Z"))], { now });
     expect(w.blocks[0]).not.toHaveProperty("caption");
   });
 
   test("a missing percentage is null, not 0", () => {
     const p = { cfi: "epubcfi(/6/4)", page: 0, updatedAt: "2026-10-01T00:00:00.000Z" } as unknown as Progress;
-    const w = buildWidget([row(meta("a", "Some Book"), p)], { base: "", now });
+    const w = buildWidget([row(meta("a", "Some Book"), p)], { now });
     expect(w.blocks[0].value).toBeNull();
   });
 
@@ -102,7 +102,7 @@ describe("buildWidget", () => {
     const many = Array.from({ length: 9 }, (_, i) =>
       row(meta(`b${i}`, `Book ${i}`), prog(0.1 + i / 100, `2026-10-0${i + 1}T00:00:00.000Z`))
     );
-    const w = buildWidget(many, { base: "", now });
+    const w = buildWidget(many, { now });
     expect(w.blocks).toHaveLength(6);
     expect(w.blocks[0].label).toBe("Book 8");
   });
@@ -110,10 +110,10 @@ describe("buildWidget", () => {
   test("empty state: nothing in progress → blocks []", () => {
     const w = buildWidget(
       [row(meta("done", "Done"), prog(1, "2026-10-01T00:00:00.000Z")), row(meta("u", "Unread"), prog(0, "2026-10-02T00:00:00.000Z"))],
-      { base: "", now }
+      { now }
     );
     expect(w.blocks).toEqual([]);
     expect(w.items).toHaveLength(2);
-    expect(buildWidget([], { base: "", now })).toMatchObject({ ok: true, items: [], blocks: [] });
+    expect(buildWidget([], { now })).toMatchObject({ ok: true, items: [], blocks: [] });
   });
 });

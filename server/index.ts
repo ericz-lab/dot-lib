@@ -18,6 +18,7 @@ import {
   type UploadedPart,
 } from "./r2.js";
 import type { BookFormat, BookMeta, Highlight, Progress, Rect } from "./types.js";
+import { DEFAULTS } from "./config.js";
 import { buildWidget } from "./widget.js";
 
 // The installation package runs the bundle dist/server/index.js (`bun run bundle`); the static
@@ -303,9 +304,6 @@ app.put("/api/books/:id/progress", async (c) => {
 // {ok, items:[{text,url,time}], asOf, staleAfter, blocks:[progress…]}。组装逻辑在 widget.ts。
 // 面板服务端 60s 缓存,这里每次现算即可。
 
-// 小组件链接的绝对前缀。留空则返回相对链接, 由 ai-space 按 space.yaml 的 url 解析。
-const SITE_BASE = process.env.PUBLIC_BASE || "";
-
 app.get("/api/widget", async (c) => {
   try {
     const keys = await listKeys("books/");
@@ -321,7 +319,7 @@ app.get("/api/widget", async (c) => {
         })
       )
     ).filter((r): r is { p: Progress; m: BookMeta } => r !== null);
-    return c.json(buildWidget(rows, { base: SITE_BASE }));
+    return c.json(buildWidget(rows));
   } catch (err) {
     return c.json({ ok: false, error: String((err as Error).message || err) });
   }
@@ -346,7 +344,7 @@ app.get("*", serveStatic({ path: "./dist/client/index.html" }));
 // Loopback by default (ai-space app rule 4): exposure is the space's job. Docker
 // sets HOST=0.0.0.0 in the image because the port is published by the runtime.
 const port = Number(process.env.PORT || 8787);
-const hostname = process.env.HOST || "127.0.0.1";
+const hostname = process.env.HOST || DEFAULTS.HOST;
 // idleTimeout: Bun.serve closes a connection silent for 10 s by default, which cuts a slow
 // upload part or a large book still streaming from the bucket; 255 s is its maximum.
 const server = Bun.serve({ fetch: app.fetch, port, hostname, idleTimeout: 255 });
